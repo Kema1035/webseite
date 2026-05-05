@@ -1,55 +1,38 @@
-# Intelligent Entity Search & Scoring System
+# Entity Search System (Spring Boot & Python Integration)
 
-A professional web application designed for high-performance entity retrieval and ranking. This system is built using **Spring Boot 3** and is architected to integrate with a **Python-based AI scoring engine** for fuzzy matching.
+A web-based search platform designed for entity matching and retrieval. The system is built to handle person and company data, ranking results based on relevance using fuzzy search algorithms and external data sources like Wikidata.
 
----
+## Project Overview
+The main goal of this project is to provide a unified interface for searching across distributed data sources. It decouples the frontend presentation from the heavy scoring and data-fetching logic, allowing for flexible integration of different search strategies.
 
-## Core Concept
-The project solves the problem of finding the "best match" in a dataset. Instead of simple keyword matching, the system is designed to rank results by relevance, calculating a **match percentage** for every person or company in the database.
+### Key Features
+*   **Multi-Source Search:** Supports local datasets (CSV) and external Knowledge Graphs (Wikidata).
+*   **Relevance Scoring:** Implements string similarity algorithms (like Levenshtein) to handle typos and partial matches.
+*   **Modular Backend:** Interface-based architecture allows switching between file-based storage, SQL databases, and external APIs without changing the business logic.
+*   **Clean UI:** Minimalist search interface with detailed views for each entity.
 
----
+## Technical Stack
+*   **Backend:** Java 17, Spring Boot 3
+*   **Frontend:** Vanilla JavaScript (ES6+), HTML5, CSS3
+*   **Data Processing:** OpenCSV, Python (for advanced scoring/NLP tasks)
+*   **External Integration:** Wikidata API
+*   **Build Tool:** Maven
 
-## System Architecture & Design Patterns
+## Architecture & Data Flow
+The application follows a standard N-tier architecture to ensure maintainability:
 
-The application follows a **decoupled 3-tier architecture**, ensuring that the UI, the business logic, and the data scoring remain independent.
+1.  **Client:** Sends search queries via REST calls (fetch API).
+2.  **API Layer (Spring Boot):** Handles request routing and provides JSON responses.
+3.  **Service Layer:** Orchestrates data retrieval and applies filtering/sorting.
+4.  **Data Layer:** Abstracted via repositories. Currently supports CSV, with ongoing integration for a Python-based scoring microservice and Wikidata lookup.
 
-### Key Technical Implementations
-*   **Strategy Pattern (Interface-based Design):** The data layer is abstracted through an `EntryRepository` interface. This allows seamless switching between **CSV**, **SQL Databases (JPA)**, and **External APIs** without touching the business logic.
-*   **RESTful Service Layer:** A clean API design that serves JSON data to the frontend, making the backend compatible with web, mobile, or third-party integrations.
-*   **Asynchronous Processing:** The frontend utilizes non-blocking `fetch` calls to provide a smooth, modern user experience.
-
----
-
-## Tech Stack
-
-| Layer | Technology | Role |
-| :--- | :--- | :--- |
-| **Backend** | **Java 17 / Spring Boot 3** | Core logic, API routing, and service orchestration. |
-| **Frontend** | **Vanilla JS (ES6+) / CSS3** | Minimalist UI with real-time filtering and dynamic rendering. |
-| **Data Engine** | **OpenCSV** | Robust parsing for initial flat-file datasets. |
-| **Integration** | **Python / FastAPI** | (In Dev) External service for fuzzy search and similarity scoring. |
-| **Build Tool** | **Maven** | Dependency management and build automation. |
-
----
-
-## Data Flow: How it Works
-
-1.  **Search Input:** The user enters a name or company in the **Indigo-themed** UI.
-2.  **API Request:** The frontend sends a request to the Spring Boot `/api/entries/search` endpoint.
-3.  **Scoring Logic:**
-    *   *Current:* The system filters data based on the repository implementation.
-    *   *Future:* Spring Boot forwards the request to a **Python Scoring Script**. The script runs a similarity algorithm (e.g., Levenshtein) and returns a score (0.0 to 1.0).
-4.  **Sorting & Display:** Spring Boot sorts the results by the highest score, and the UI renders them with visual match indicators.
-
----
-
-## Getting Started
+## Setup & Installation
 
 ### Prerequisites
-- **JDK 17** or higher
-- **Maven 3.6+**
+*   Java 17 or higher
+*   Maven 3.6+
 
-### Installation & Run
-1. **Clone the repository:**
+### Local Development
+1. Clone the repository:
    ```bash
    git clone [https://github.com/Kema1035/webseite.git](https://github.com/Kema1035/webseite.git)
