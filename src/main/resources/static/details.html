@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Details</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --indigo: #3730a3;
+            --indigo-mid: #4f46e5;
+            --indigo-soft: #eef2ff;
+            --bg: #f8f8f7;
+            --surface: #ffffff;
+            --text: #111110;
+            --muted: #78716c;
+            --faint: #a8a29e;
+            --line: #e7e5e4;
+            --company-bg: #fdf4ff;
+            --company-acc: #7e22ce;
+        }
+
+        body {
+            font-family: 'Instrument Sans', sans-serif;
+            background: var(--bg); color: var(--text);
+            min-height: 100vh;
+        }
+
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--line);
+            height: 52px;
+            display: flex; align-items: center;
+            padding: 0 24px; gap: 16px;
+            position: sticky; top: 0; z-index: 50;
+        }
+        .logo {
+            font-family: 'Syne', sans-serif;
+            font-weight: 700; font-size: 15px;
+            color: var(--indigo); letter-spacing: -.3px;
+        }
+        .hdivider { width: 1px; height: 18px; background: var(--line); }
+        .nav-label { font-size: 13px; color: var(--muted); }
+        .avatar {
+            margin-left: auto;
+            width: 30px; height: 30px; border-radius: 50%;
+            background: var(--indigo-soft);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 11px; font-weight: 600; color: var(--indigo);
+            font-family: 'Syne', sans-serif;
+        }
+
+        main { max-width: 640px; margin: 0 auto; padding: 32px 20px 80px; }
+
+
+        .back-btn {
+            display: inline-flex; align-items: center; gap: 5px;
+            font-family: inherit; font-size: 12px;
+            background: none; border: none;
+            color: var(--faint); cursor: pointer; padding: 0;
+            margin-bottom: 24px;
+            transition: color .12s;
+        }
+        .back-btn:hover { color: var(--indigo); }
+
+
+        .dcard {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            overflow: hidden;
+            animation: fadeUp .2s ease;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: none; }
+        }
+
+
+        .dcard-strip {
+            height: 6px;
+            background: var(--indigo);
+        }
+        .dcard-strip.company { background: var(--company-acc); }
+
+
+        .dcard-head {
+            padding: 22px 24px 20px;
+            border-bottom: 1px solid var(--line);
+            display: flex; align-items: flex-start; gap: 16px;
+        }
+        .big-mono {
+            width: 56px; height: 56px; border-radius: 10px; flex-shrink: 0;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700;
+        }
+        .big-mono.person  { background: var(--indigo-soft); color: var(--indigo); }
+        .big-mono.company { background: var(--company-bg);  color: var(--company-acc); }
+
+        .dcard-title { flex: 1; min-width: 0; }
+        .dcard-name {
+            font-family: 'Syne', sans-serif;
+            font-size: 20px; font-weight: 700;
+            letter-spacing: -.4px; margin-bottom: 3px;
+        }
+        .dcard-sub { font-size: 13px; color: var(--muted); }
+
+        .dcard-chip {
+            font-size: 10px; font-weight: 500;
+            letter-spacing: .05em; text-transform: uppercase;
+            padding: 3px 8px; border-radius: 3px; flex-shrink: 0;
+        }
+        .dcard-chip.person  { background: var(--indigo-soft); color: var(--indigo); }
+        .dcard-chip.company { background: var(--company-bg);  color: var(--company-acc); }
+
+        /* Body */
+        .dcard-body { padding: 0; }
+
+        .drow {
+            display: flex; align-items: baseline;
+            padding: 14px 24px;
+            border-bottom: 1px solid var(--line);
+            gap: 16px;
+        }
+        .drow:last-child { border-bottom: none; }
+
+        .drow-label {
+            font-size: 11px; font-weight: 500;
+            text-transform: uppercase; letter-spacing: .07em;
+            color: var(--faint); width: 100px; flex-shrink: 0;
+        }
+        .drow-value { font-size: 13.5px; color: var(--text); line-height: 1.6; }
+        .drow-value a { color: var(--indigo-mid); text-decoration: none; }
+        .drow-value a:hover { text-decoration: underline; }
+
+
+        .state { padding: 60px 0; text-align: center; color: var(--faint); }
+        .state h3 { font-family: 'Syne', sans-serif; font-size: 15px; color: var(--muted); margin-bottom: 4px; }
+        .spinner {
+            width: 22px; height: 22px;
+            border: 2px solid var(--line);
+            border-top-color: var(--indigo-mid);
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+            margin: 0 auto 10px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<header>
+    <span class="logo">Verzeichnis</span>
+    <div class="hdivider"></div>
+    <span class="nav-label" id="navLabel">Details</span>
+</header>
+
+<main>
+    <button class="back-btn" onclick="history.back()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M15 18l-6-6 6-6"/>
+        </svg>
+        Zurück
+    </button>
+
+    <div id="content">
+        <div class="state"><div class="spinner"></div>Laden…</div>
+    </div>
+</main>
+
+<script>
+    async function load() {
+        const id = new URLSearchParams(window.location.search).get('id');
+        if (!id) { renderError('Keine ID angegeben.'); return; }
+
+        try {
+            const e = await fetch('/api/entries/' + id).then(r => {
+                if (!r.ok) throw new Error('Eintrag nicht gefunden');
+                return r.json();
+            });
+            render(e);
+        } catch (err) {
+            renderError(err.message);
+        }
+    }
+
+    function render(e) {
+        const isPerson = e.type === 'person';
+        const initials = e.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+        const typeLabel = isPerson ? 'Person' : 'Unternehmen';
+
+        document.getElementById('navLabel').textContent = e.name;
+
+        const rows = [
+
+            e.organization && { label: 'Organisation',  value: e.organization },
+            e.email        && { label: 'E-Mail',         value: `<a href="mailto:${e.email}">${e.email}</a>` },
+            e.description  && { label: 'Beschreibung',   value: e.description },
+        ].filter(Boolean);
+
+        document.getElementById('content').innerHTML = `
+    <div class="dcard">
+      <div class="dcard-strip ${e.type}"></div>
+      <div class="dcard-head">
+        <div class="big-mono ${e.type}">${initials}</div>
+        <div class="dcard-title">
+          <div class="dcard-name">${e.name}</div>
+          <div class="dcard-sub">${e.organization ? 'bei ' + e.organization : typeLabel}</div>
+        </div>
+        <span class="dcard-chip ${e.type}">${typeLabel}</span>
+      </div>
+      <div class="dcard-body">
+        ${rows.map(r => `
+          <div class="drow">
+            <span class="drow-label">${r.label}</span>
+            <span class="drow-value">${r.value}</span>
+          </div>`).join('')}
+      </div>
+    </div>`;
+    }
+
+    function renderError(msg) {
+        document.getElementById('content').innerHTML = `
+    <div class="state">
+      <h3>Fehler</h3><p>${msg}</p>
+      <a href="index.html" style="color:var(--indigo-mid);font-size:13px;margin-top:12px;display:inline-block">← Zur Übersicht</a>
+    </div>`;
+    }
+
+    load();
+</script>
+</body>
+</html>

@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verzeichnis</title>
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --indigo: #3730a3;
+            --indigo-mid: #4f46e5;
+            --indigo-soft: #eef2ff;
+            --bg: #f8f8f7;
+            --surface: #ffffff;
+            --text: #111110;
+            --muted: #78716c;
+            --faint: #a8a29e;
+            --line: #e7e5e4;
+            --company-bg: #fdf4ff;
+            --company-acc: #7e22ce;
+        }
+
+        body {
+            font-family: 'Instrument Sans', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--line);
+            height: 52px;
+            display: flex;
+            align-items: center;
+            padding: 0 24px;
+            gap: 16px;
+            position: sticky; top: 0; z-index: 50;
+        }
+
+        .logo {
+            font-family: 'Syne', sans-serif;
+            font-weight: 700; font-size: 15px;
+            color: var(--indigo); letter-spacing: -.3px;
+            white-space: nowrap;
+        }
+        .hdivider { width: 1px; height: 18px; background: var(--line); }
+
+        .search-wrap { flex: 1; max-width: 380px; position: relative; }
+        .search-wrap svg {
+            position: absolute; left: 10px; top: 50%;
+            transform: translateY(-50%);
+            color: var(--faint); pointer-events: none;
+        }
+        #searchInput {
+            width: 100%; height: 32px;
+            background: var(--bg);
+            border: 1px solid var(--line); border-radius: 6px;
+            padding: 0 30px 0 32px;
+            font-family: inherit; font-size: 13px;
+            color: var(--text); outline: none;
+            transition: border-color .15s;
+        }
+        #searchInput::placeholder { color: var(--faint); }
+        #searchInput:focus { border-color: var(--indigo-mid); }
+
+        #btnClear {
+            position: absolute; right: 8px; top: 50%;
+            transform: translateY(-50%);
+            background: none; border: none;
+            color: var(--faint); cursor: pointer;
+            display: none; padding: 2px; line-height: 1;
+        }
+        #btnClear:hover { color: var(--text); }
+
+        .algo-wrap {
+            display: flex; align-items: center; gap: 6px;
+            margin-left: auto;
+        }
+        .algo-label { font-size: 11px; color: var(--faint); white-space: nowrap; }
+        #algorithmSelect {
+            height: 30px;
+            background: var(--bg);
+            border: 1px solid var(--line); border-radius: 6px;
+            padding: 0 8px;
+            font-family: inherit; font-size: 12px;
+            color: var(--text); outline: none; cursor: pointer;
+            transition: border-color .15s;
+        }
+        #algorithmSelect:focus { border-color: var(--indigo-mid); }
+
+        main { max-width: 780px; margin: 0 auto; padding: 32px 20px 80px; }
+
+        .page-head { margin-bottom: 24px; }
+        .page-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 24px; font-weight: 700;
+            letter-spacing: -.5px; margin-bottom: 3px;
+        }
+        .page-sub { font-size: 13px; color: var(--muted); min-height: 18px; }
+        .page-sub strong { color: var(--text); }
+
+        .toolbar {
+            display: flex; align-items: center; gap: 6px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid var(--line);
+            margin-bottom: 4px;
+        }
+        .filter-btn {
+            height: 28px; padding: 0 12px;
+            border: 1px solid var(--line); border-radius: 4px;
+            background: var(--surface);
+            font-family: inherit; font-size: 12px;
+            color: var(--muted); cursor: pointer;
+            transition: all .12s;
+        }
+        .filter-btn:hover { border-color: var(--indigo-mid); color: var(--indigo); }
+        .filter-btn.active { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+
+        .count { margin-left: auto; font-size: 12px; color: var(--faint); }
+        .count strong { color: var(--muted); }
+
+        #results { display: flex; flex-direction: column; }
+
+        .card {
+            display: grid;
+            grid-template-columns: 48px 1fr auto;
+            align-items: start;
+            gap: 14px;
+            padding: 15px 8px;
+            border-bottom: 1px solid var(--line);
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background .1s;
+            animation: fadeIn .18s ease both;
+        }
+        .card:hover { background: #fafaf9; }
+        .card:hover .card-name { color: var(--indigo-mid); }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: none; }
+        }
+
+        .mono {
+            width: 40px; height: 40px; border-radius: 8px;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Syne', sans-serif;
+            font-size: 13px; font-weight: 700;
+            flex-shrink: 0; margin-top: 1px;
+        }
+        .mono.person  { background: var(--indigo-soft); color: var(--indigo); }
+        .mono.company { background: var(--company-bg);  color: var(--company-acc); }
+
+        .card-main { min-width: 0; }
+        .card-name {
+            font-family: 'Syne', sans-serif;
+            font-size: 14px; font-weight: 600;
+            letter-spacing: -.2px; margin-bottom: 2px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+            transition: color .1s;
+        }
+        .card-org  { font-size: 12px; color: var(--muted); margin-bottom: 3px; }
+        .card-desc {
+            font-size: 12px; color: var(--faint); line-height: 1.55;
+            display: -webkit-box; -webkit-line-clamp: 1;
+            -webkit-box-orient: vertical; overflow: hidden;
+        }
+
+        .card-aside {
+            display: flex; flex-direction: column; align-items: flex-end; gap: 5px;
+            flex-shrink: 0; padding-top: 2px;
+        }
+        .chip {
+            font-size: 10px; font-weight: 500;
+            letter-spacing: .05em; text-transform: uppercase;
+            padding: 2px 7px; border-radius: 3px;
+        }
+        .chip.person  { background: var(--indigo-soft); color: var(--indigo); }
+        .chip.company { background: var(--company-bg);  color: var(--company-acc); }
+
+        .score-badge {
+            font-size: 11px; font-weight: 600;
+            padding: 2px 6px; border-radius: 3px;
+        }
+        .score-high { color: var(--indigo);    background: var(--indigo-soft); }
+        .score-mid  { color: var(--indigo-mid); background: var(--indigo-soft); }
+        .score-low  { color: var(--faint);      background: var(--bg); }
+
+        /* ── Pagination ── */
+        .pagination {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 0 0;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .pagination-info {
+            font-size: 12px;
+            color: var(--faint);
+            white-space: nowrap;
+        }
+        .pagination-info strong { color: var(--muted); }
+
+        .pagination-controls {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .page-btn {
+            min-width: 32px; height: 32px;
+            padding: 0 8px;
+            border: 1px solid var(--line); border-radius: 6px;
+            background: var(--surface);
+            font-family: inherit; font-size: 12px;
+            color: var(--muted); cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: all .12s;
+        }
+        .page-btn:hover:not(:disabled) { border-color: var(--indigo-mid); color: var(--indigo); }
+        .page-btn.active { background: var(--indigo); border-color: var(--indigo); color: #fff; font-weight: 600; }
+        .page-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        .page-btn.ellipsis { border: none; background: none; cursor: default; color: var(--faint); }
+        .page-btn.ellipsis:hover { color: var(--faint); border: none; }
+
+        .page-size-wrap {
+            display: flex; align-items: center; gap: 6px;
+        }
+        .page-size-label { font-size: 11px; color: var(--faint); white-space: nowrap; }
+        #pageSizeSelect {
+            height: 30px;
+            background: var(--bg);
+            border: 1px solid var(--line); border-radius: 6px;
+            padding: 0 8px;
+            font-family: inherit; font-size: 12px;
+            color: var(--text); outline: none; cursor: pointer;
+        }
+        #pageSizeSelect:focus { border-color: var(--indigo-mid); }
+
+        .state { padding: 60px 0; text-align: center; color: var(--faint); }
+        .state h3 { font-family: 'Syne', sans-serif; font-size: 15px; color: var(--muted); margin-bottom: 4px; }
+        .spinner {
+            width: 22px; height: 22px;
+            border: 2px solid var(--line);
+            border-top-color: var(--indigo-mid);
+            border-radius: 50%;
+            animation: spin .7s linear infinite;
+            margin: 0 auto 10px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<header>
+    <span class="logo">Verzeichnis</span>
+    <div class="hdivider"></div>
+    <div class="search-wrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
+        </svg>
+        <input id="searchInput" type="text" placeholder="Suchen…" autocomplete="off">
+        <button id="btnClear">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M18 6L6 18M6 6l12 12"/>
+            </svg>
+        </button>
+    </div>
+    <div class="algo-wrap">
+        <span class="algo-label">Algorithmus:</span>
+        <select id="algorithmSelect">
+            <option value="fuzzy">Fuzzy</option>
+            <option value="levenshtein">Levenshtein</option>
+            <option value="textdistance">Jaro-Winkler</option>
+            <option value="perfect">Perfect Match</option>
+            <option value="wikidata">Wiki Data</option>
+        </select>
+    </div>
+</header>
+
+<main>
+    <div class="page-head">
+        <h1 class="page-title" id="pageTitle">Alle Einträge</h1>
+        <p class="page-sub" id="pageSub"></p>
+    </div>
+
+    <div class="toolbar">
+        <button class="filter-btn active" data-type="all">Alle</button>
+        <button class="filter-btn" data-type="person">Personen</button>
+        <button class="filter-btn" data-type="company">Unternehmen</button>
+        <span class="count" id="countLabel"></span>
+    </div>
+
+    <div id="results">
+        <div class="state"><div class="spinner"></div>Laden…</div>
+    </div>
+
+    <div class="pagination" id="paginationBar" style="display:none">
+        <div class="page-size-wrap">
+            <span class="page-size-label">Einträge pro Seite:</span>
+            <select id="pageSizeSelect">
+                <option value="10">10</option>
+                <option value="25" selected>25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
+        </div>
+        <div class="pagination-info" id="paginationInfo"></div>
+        <div class="pagination-controls" id="paginationControls"></div>
+    </div>
+</main>
+
+<script>
+    const API = {
+        getAll:  ()        => fetch('/api/entries').then(r => r.json()),
+        search:  (q, algo) => fetch('/api/entries/search?q=' + encodeURIComponent(q) + '&algorithm=' + algo).then(r => r.json()),
+    };
+
+    let currentType      = 'all';
+    let currentQuery     = '';
+    let currentAlgorithm = 'fuzzy';
+    let currentPage      = 1;
+    let pageSize         = 25;
+    let allResults       = [];  // full filtered list
+
+    async function load() {
+        try {
+            const raw = currentQuery
+                ? await API.search(currentQuery, currentAlgorithm)
+                : await API.getAll();
+            allResults = currentType === 'all' ? raw : raw.filter(e => e.type === currentType);
+            currentPage = 1;
+            renderPage();
+        } catch (err) {
+            document.getElementById('results').innerHTML =
+                `<div class="state"><h3>Fehler beim Laden</h3><p>${err.message}</p></div>`;
+            document.getElementById('paginationBar').style.display = 'none';
+        }
+    }
+
+    function renderPage() {
+        const total      = allResults.length;
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        currentPage      = Math.min(currentPage, totalPages);
+
+        const start  = (currentPage - 1) * pageSize;
+        const end    = Math.min(start + pageSize, total);
+        const slice  = allResults.slice(start, end);
+
+        // Count label
+        document.getElementById('countLabel').innerHTML =
+            `<strong>${total}</strong> Ergebnis${total !== 1 ? 'se' : ''}`;
+
+        // Results
+        const container = document.getElementById('results');
+        if (!total) {
+            container.innerHTML = `<div class="state"><h3>Keine Ergebnisse</h3><p>Anderen Begriff versuchen.</p></div>`;
+            document.getElementById('paginationBar').style.display = 'none';
+            return;
+        }
+
+        container.innerHTML = '';
+        slice.forEach((e, i) => {
+            const initials = e.name.split(' ').slice(0, 2).map(w => w[0]).join('').toUpperCase();
+            const scorePct = (currentQuery && e.score > 0) ? Math.round(e.score * 100) + '%' : '';
+            const sClass   = e.score >= 0.9 ? 'score-high' : e.score >= 0.7 ? 'score-mid' : 'score-low';
+
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.style.animationDelay = (i * 20) + 'ms';
+            card.innerHTML = `
+      <div class="mono ${e.type}">${initials}</div>
+      <div class="card-main">
+        <div class="card-name">${e.name}</div>
+        ${e.organization ? `<div class="card-org">bei ${e.organization}</div>` : ''}
+        ${e.description  ? `<div class="card-desc">${e.description}</div>` : ''}
+      </div>
+      <div class="card-aside">
+        <span class="chip ${e.type}">${e.type === 'person' ? 'Person' : 'Unternehmen'}</span>
+        ${scorePct ? `<span class="score-badge ${sClass}">${scorePct}</span>` : ''}
+      </div>`;
+            card.addEventListener('click', () => { window.location.href = 'details.html?id=' + e.id; });
+            container.appendChild(card);
+        });
+
+        // Pagination bar
+        document.getElementById('paginationBar').style.display = 'flex';
+        document.getElementById('paginationInfo').innerHTML =
+            `<strong>${start + 1}–${end}</strong> von <strong>${total}</strong>`;
+
+        renderPaginationControls(totalPages);
+    }
+
+    function renderPaginationControls(totalPages) {
+        const ctrl = document.getElementById('paginationControls');
+        ctrl.innerHTML = '';
+
+        const btn = (label, page, active = false, disabled = false, ellipsis = false) => {
+            const b = document.createElement('button');
+            b.className = 'page-btn' + (active ? ' active' : '') + (ellipsis ? ' ellipsis' : '');
+            b.disabled = disabled;
+            b.innerHTML = label;
+            if (!disabled && !ellipsis) {
+                b.addEventListener('click', () => {
+                    currentPage = page;
+                    renderPage();
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                });
+            }
+            return b;
+        };
+
+        // Prev
+        ctrl.appendChild(btn(
+            `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>`,
+            currentPage - 1, false, currentPage === 1
+        ));
+
+        // Page numbers with ellipsis
+        const pages = getPageNumbers(currentPage, totalPages);
+        let prev = null;
+        pages.forEach(p => {
+            if (prev !== null && p - prev > 1) {
+                ctrl.appendChild(btn('…', null, false, false, true));
+            }
+            ctrl.appendChild(btn(p, p, p === currentPage));
+            prev = p;
+        });
+
+        // Next
+        ctrl.appendChild(btn(
+            `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 18l6-6-6-6"/></svg>`,
+            currentPage + 1, false, currentPage === totalPages
+        ));
+    }
+
+    function getPageNumbers(current, total) {
+        if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+        const pages = new Set([1, total, current]);
+        if (current > 1) pages.add(current - 1);
+        if (current < total) pages.add(current + 1);
+        if (current <= 3) { pages.add(2); pages.add(3); }
+        if (current >= total - 2) { pages.add(total - 1); pages.add(total - 2); }
+        return Array.from(pages).sort((a, b) => a - b);
+    }
+
+    // ── Events ──
+    const inp  = document.getElementById('searchInput');
+    const clr  = document.getElementById('btnClear');
+    const algo = document.getElementById('algorithmSelect');
+    const pSz  = document.getElementById('pageSizeSelect');
+
+    inp.addEventListener('input', debounce(() => {
+        currentQuery = inp.value.trim();
+        clr.style.display = currentQuery ? 'block' : 'none';
+        document.getElementById('pageTitle').textContent = currentQuery ? 'Suchergebnisse' : 'Alle Einträge';
+        document.getElementById('pageSub').innerHTML = currentQuery
+            ? `Suche nach <strong>"${currentQuery}"</strong> · ${algo.options[algo.selectedIndex].text}` : '';
+        load();
+    }, 200));
+
+    clr.addEventListener('click', () => {
+        inp.value = ''; currentQuery = '';
+        clr.style.display = 'none';
+        document.getElementById('pageTitle').textContent = 'Alle Einträge';
+        document.getElementById('pageSub').textContent = '';
+        load();
+    });
+
+    algo.addEventListener('change', () => {
+        currentAlgorithm = algo.value;
+        if (currentQuery) load();
+    });
+
+    pSz.addEventListener('change', () => {
+        pageSize = parseInt(pSz.value);
+        currentPage = 1;
+        renderPage();
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentType = btn.dataset.type;
+            load();
+        });
+    });
+
+    function debounce(fn, ms) {
+        let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
+    }
+
+    load();
+</script>
+</body>
+</html>
