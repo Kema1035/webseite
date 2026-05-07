@@ -10,9 +10,11 @@ Supported algorithms:
   - textdistance : Jaro-Winkler similarity
   - fuzzy        : RapidFuzz partial ratio
   - wikidata     : Fuzzy + semantic expansion via Wikidata
+  - spacy        : Semantic similarity via spaCy word vectors
 
 Run:
-    pip install fastapi uvicorn rapidfuzz textdistance python-Levenshtein SPARQLWrapper
+    pip install fastapi uvicorn rapidfuzz textdistance python-Levenshtein SPARQLWrapper spacy
+    python -m spacy download de_core_news_md
     python score.py
 """
 
@@ -25,6 +27,10 @@ import Levenshtein
 import textdistance
 from rapidfuzz import fuzz
 from SPARQLWrapper import SPARQLWrapper, JSON
+import spacy
+
+# Load spaCy model once at startup
+nlp = spacy.load("de_core_news_md")
 
 app = FastAPI()
 
@@ -42,12 +48,26 @@ def load_csv():
                 "name":         row.get("name", "").strip(),
                 "organization": row.get("organization", "").strip(),
                 "email":        row.get("email", "").strip(),
-                "city":         row.get("city", "").strip(),
                 "description":  row.get("description", "").strip(),
             })
     return entries
 
 ALL_ENTRIES = load_csv()
+
+import numpy as np
+
+# PRE-VEKTORISIERUNG (Performance-Optimierung)
+# Um eine Echtzeit-Suche zu garantieren, berechnen wir die Vektoren der CSV-Daten
+# einmalig beim Serverstart. Das spart enorme Rechenleistung bei jeder Suchanfrage.
+print("Calculating vectors for spaCy...")
+ENTRY_VECTORS = []
+for entry in ALL_ENTRIES:
+    # Wir kombinieren Name, Organisation und Beschreibung für einen ganzheitlichen Kontext
+    text = f"{entry['name']} {entry['organization']} {entry['description']}".lower()
+    doc = nlp(text)
+    # Speicherung des 300-dimensionalen Vektors im RAM
+    ENTRY_VECTORS.append(doc.vector if doc.has_vector else np.zeros((nlp.vocab.vectors_length,)))
+print("Vectors ready!")
 
 
 # ── Wikidata cache ────────────────────────────────────
@@ -65,13 +85,11 @@ def get_related_terms(query: str) -> list:
     """
     Queries Wikidata for terms semantically related to the query.
     Returns a list of related labels (e.g. for 'Mittweida' -> ['Sachsen', 'Germany', ...])
-    These are used to expand the search beyond literal text matching.
     """
     q = query.lower().strip()
     if not q:
         return []
 
-    # Check file cache first
     if q in wikidata_cache:
         return wikidata_cache[q]
 
@@ -79,12 +97,6 @@ def get_related_terms(query: str) -> list:
         sparql = SPARQLWrapper("https://query.wikidata.org/sparql")
         sparql.addCustomHttpHeader("User-Agent", "SearchPortal/1.0 (university project)")
 
-        # Fetch the item and its related labels:
-        # - instance of (P31)
-        # - located in (P131)
-        # - part of (P361)
-        # - has part (P527)
-        # - field of work (P101)
         sparql_query = f"""
         SELECT DISTINCT ?relatedLabel WHERE {{
           ?item rdfs:label "{q.capitalize()}"@en.
@@ -108,10 +120,8 @@ def get_related_terms(query: str) -> list:
         sparql.setReturnFormat(JSON)
         results = sparql.query().convert()
         bindings = results["results"]["bindings"]
-
         related = [b["relatedLabel"]["value"].lower() for b in bindings if "relatedLabel" in b]
 
-        # Save to cache
         wikidata_cache[q] = related
         with open(CACHE_FILE, "w", encoding="utf-8") as f:
             json.dump(wikidata_cache, f, ensure_ascii=False, indent=4)
@@ -127,7 +137,6 @@ def get_fields(entry: dict) -> list[str]:
     return [
         entry.get("name", ""),
         entry.get("organization", ""),
-        entry.get("city", ""),
         entry.get("description", ""),
         entry.get("type", ""),
     ]
@@ -205,44 +214,59 @@ def score_fuzzy(query: str, entry: dict) -> float:
 def score_wikidata(query: str, entry: dict) -> float:
     """
     Extends fuzzy matching with semantic knowledge from Wikidata.
-
-    Step 1: Run normal fuzzy matching as base score.
-    Step 2: Fetch related terms for the query from Wikidata.
-            E.g. query "Mittweida" -> related: ["Sachsen", "Germany", "city"]
-    Step 3: Check if any related term appears in the entry's fields.
-            If yes, add a semantic bonus (0.3) to the base score.
-
-    This way searching "Mittweida" can also find entries tagged with "Sachsen",
-    and searching "Informatik" can find entries mentioning "Computer Science".
+    Fetches related terms and boosts score if they appear in entry fields.
     """
-    # Step 1: base score via fuzzy
     base_score = score_fuzzy(query, entry)
-
-    # Step 2: get related terms from Wikidata
     related_terms = get_related_terms(query.lower().strip())
 
     if related_terms:
-        # Combine all entry fields into one searchable text
         entry_text = " ".join(get_fields(entry)).lower()
-
-        # Step 3: check if any related term appears in entry fields
         for term in related_terms:
             if term and term in entry_text:
-                # Semantic match found — boost the score
                 base_score = max(base_score, 0.3) + 0.3
-                break  # one match is enough for the bonus
+                break
 
     return min(round(base_score, 3), 1.0)
 
 
-# ── Algorithm registry ────────────────────────────────
+# ── Algorithm 6: spaCy Semantic Similarity ───────────
+def score_spacy(query: str, entry: dict, idx: int, q_doc=None) -> float:
+    # Falls der Vektor der Anfrage noch nicht existiert, wird er hier erstellt
+    if q_doc is None:
+        q_doc = nlp(query.lower().strip())
 
+    # HYBRID-FALLBACK (Fehlertoleranz)
+    # Erkennt spaCy ein Wort nicht (z.B. Tippfehler oder Eigennamen ohne Vektor),
+    # schaltet das System automatisch auf Fuzzy-Matching (Zeichenvergleich) um.
+    if not q_doc.has_vector:
+        return score_fuzzy(query, entry)
+
+    # Abruf der vorberechneten Vektoren
+    v1 = q_doc.vector
+    v2 = ENTRY_VECTORS[idx] # Берем уже готовый вектор из памяти
+
+    # COSINUS-ÄHNLICHKEIT (Mathematische Berechnung)
+    # Wir berechnen den Winkel zwischen den Vektoren im semantischen Raum.
+    # Ein Wert nahe 1.0 bedeutet eine sehr hohe inhaltliche Übereinstimmung.
+    norm1 = np.linalg.norm(v1)
+    norm2 = np.linalg.norm(v2)
+
+    if norm1 == 0 or norm2 == 0:
+        return 0.0
+    # Effiziente Matrix-Berechnung mittels NumPy
+    score = np.dot(v1, v2) / (norm1 * norm2)
+    return round(float(score), 3)
+
+
+# ── Algorithm registry ────────────────────────────────
+# To add a new algorithm: add one entry here. Nothing else needs to change.
 ALGORITHMS = {
     "perfect":      score_perfect,
     "levenshtein":  score_levenshtein,
     "textdistance": score_textdistance,
     "fuzzy":        score_fuzzy,
     "wikidata":     score_wikidata,
+    "spacy":        score_spacy,
 }
 
 DEFAULT_ALGORITHM = "fuzzy"
@@ -255,7 +279,6 @@ class SearchResult(BaseModel):
     name: str
     organization: str
     email: str
-    city: str
     description: str
     score: float
 
@@ -267,16 +290,29 @@ def search(
 ):
     scoring_fn = ALGORITHMS.get(algorithm, ALGORITHMS[DEFAULT_ALGORITHM])
 
-    # Empty query — return all entries
     if not q.strip():
         return [{**entry, "score": 1.0} for entry in ALL_ENTRIES]
 
+    # QUERY-OPTIMIERUNG
+    # Der nlp-Prozess für die Suchanfrage wird nur EINMAL pro Request ausgeführt,
+    # nicht innerhalb der Schleife. Das verhindert CPU-Spitzen.
+    q_doc = None
+    if algorithm == "spacy":
+        q_doc = nlp(q.lower().strip())
+
     results = []
-    for entry in ALL_ENTRIES:
-        score = scoring_fn(q, entry)
+    # Iteration über alle Einträge mit direktem Index-Zugriff auf die Vektoren
+    for idx, entry in enumerate(ALL_ENTRIES):
+        if algorithm == "spacy":
+            # Передаем индекс и готовый вектор запроса
+            score = score_spacy(q, entry, idx, q_doc)
+        else:
+            score = scoring_fn(q, entry)
+
         if score > 0:
             results.append({**entry, "score": score})
 
+    # Sortierung nach Relevanz (höchster Score zuerst)
     results.sort(key=lambda x: x["score"], reverse=True)
     return results
 
