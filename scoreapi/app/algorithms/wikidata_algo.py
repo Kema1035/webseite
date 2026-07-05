@@ -1,27 +1,24 @@
-from app.algorithms.base import get_fields
+from app.algorithms.base import get_fields, preprocess
 from app.algorithms.fuzzy import score_fuzzy
 
 
 def score_wikidata(query: str, entry: dict, **kwargs) -> float:
     """
     Extends fuzzy matching with semantic knowledge from Wikidata.
-    Fetches related terms and boosts score if they appear in entry fields.
-    wikidata_service must be passed via kwargs.
+    related_terms are pre-fetched once in SearchService (not per entry).
     """
-    wikidata_service = kwargs.get("wikidata_service")
+    fields        = kwargs.get("fields")
+    related_terms = kwargs.get("related_terms")  # pre-fetched before loop
 
-    base_score = score_fuzzy(query, entry)
+    base_score = score_fuzzy(query, entry, fields=fields)
 
-    if wikidata_service is None:
+    if not related_terms:
         return base_score
 
-    related_terms = wikidata_service.get_related_terms(query.lower().strip())
+    entry_text = " ".join(get_fields(entry, fields))
+    for term in related_terms:
+        if term and preprocess(term) in entry_text:
+            base_score = min(base_score + 0.3, 1.0)
+            break
 
-    if related_terms:
-        entry_text = " ".join(get_fields(entry)).lower()
-        for term in related_terms:
-            if term and term in entry_text:
-                base_score = max(base_score, 0.3) + 0.3
-                break
-
-    return min(round(base_score, 3), 1.0)
+    return round(base_score, 3)

@@ -32,6 +32,10 @@ public class EntryService {
     }
 
     public List<Entry> search(String query, String algorithm) {
-        return repository.search(query, algorithm);
+        return repository.search(query, algorithm, null);
+    }
+
+    public List<Entry> search(String query, String algorithm, List<String> fields) {
+        return repository.search(query, algorithm, fields);
     }
 }

@@ -7,11 +7,6 @@ import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.List;
 
-/**
- * ApiRepository — calls the Python scoring API instead of reading CSV directly.
- * Annotated with @Primary so Spring uses this bean over CsvRepository.
- * To switch back to CSV: remove @Primary from here and add it to CsvRepository.
- */
 @Primary
 @Repository
 public class ApiRepository implements EntryRepository {
@@ -26,22 +21,33 @@ public class ApiRepository implements EntryRepository {
 
     @Override
     public List<Entry> findAll() {
-        return search("", "fuzzy");
+        return search("", "fuzzy", null);
     }
 
     @Override
     public List<Entry> search(String query) {
-        return search(query, "fuzzy");
+        return search(query, "fuzzy", null);
     }
 
     @Override
     public List<Entry> search(String query, String algorithm) {
+        return search(query, algorithm, null);
+    }
+
+    @Override
+    public List<Entry> search(String query, String algorithm, List<String> fields) {
         return webClient.get()
-                .uri(uriBuilder -> uriBuilder
-                        .path("/search")
-                        .queryParam("q", query)
-                        .queryParam("algorithm", algorithm)
-                        .build())
+                .uri(uriBuilder -> {
+                    uriBuilder
+                            .path("/search")
+                            .queryParam("q", query)
+                            .queryParam("algorithm", algorithm);
+                    // Add each field as a separate query param: fields=name&fields=organization
+                    if (fields != null && !fields.isEmpty()) {
+                        fields.forEach(f -> uriBuilder.queryParam("fields", f));
+                    }
+                    return uriBuilder.build();
+                })
                 .retrieve()
                 .bodyToFlux(EntryResponse.class)
                 .map(r -> new Entry(
@@ -57,14 +63,12 @@ public class ApiRepository implements EntryRepository {
                 .block();
     }
 
-    /** Internal record matching Python API response JSON */
     private record EntryResponse(
             String id,
             String type,
             String name,
             String organization,
             String email,
-            String city,
             String description,
             double score
     ) {}

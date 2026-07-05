@@ -9,13 +9,9 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-/**
- * CsvRepository — reads data.csv from resources.
- * Used as fallback when Python API is not running.
- * To activate: add @Primary here and remove it from ApiRepository.
- */
 @Repository
 public class CsvRepository implements EntryRepository {
 
@@ -28,24 +24,20 @@ public class CsvRepository implements EntryRepository {
             BufferedReader reader = new BufferedReader(
                     new InputStreamReader(resource.getInputStream())
             );
-
             reader.readLine(); // skip header
             String line;
-
             while ((line = reader.readLine()) != null) {
                 String[] parts = parseCsvLine(line);
-                if (parts.length < 7) continue;
-
+                if (parts.length < 6) continue;
                 cache.add(new Entry(
-                        parts[0].trim(),  // id
-                        parts[1].trim(),  // type
-                        parts[2].trim(),  // name
-                        parts[3].trim(),  // organization
-                        parts[4].trim(),  // email
-                        parts[6].trim()   // description
+                        parts[0].trim(),
+                        parts[1].trim(),
+                        parts[2].trim(),
+                        parts[3].trim(),
+                        parts[4].trim(),
+                        parts[5].trim()
                 ));
             }
-
         } catch (Exception e) {
             throw new RuntimeException("Fehler beim Laden der CSV", e);
         }
@@ -58,28 +50,46 @@ public class CsvRepository implements EntryRepository {
 
     @Override
     public List<Entry> search(String query) {
-        return search(query, "");
+        return search(query, "", null);
     }
 
     @Override
     public List<Entry> search(String query, String algorithm) {
-        // CsvRepository ignores algorithm — simple contains search
+        return search(query, algorithm, null);
+    }
+
+    @Override
+    public List<Entry> search(String query, String algorithm, List<String> fields) {
         String q = query.toLowerCase();
+
+        // Determine which fields to search
+        List<String> activeFields = (fields != null && !fields.isEmpty())
+                ? fields
+                : List.of("name", "organization", "description", "type");
+
         return cache.stream()
-                .filter(e ->
-                        e.getName().toLowerCase().contains(q) ||
-                                e.getOrganization().toLowerCase().contains(q) ||
-                                e.getDescription().toLowerCase().contains(q) ||
-                                e.getType().toLowerCase().contains(q)
-                )
+                .filter(e -> matchesFields(e, q, activeFields))
                 .collect(Collectors.toList());
+    }
+
+    private boolean matchesFields(Entry e, String q, List<String> fields) {
+        for (String field : fields) {
+            String value = switch (field) {
+                case "name"         -> e.getName();
+                case "organization" -> e.getOrganization();
+                case "description"  -> e.getDescription();
+                case "type"         -> e.getType();
+                default             -> "";
+            };
+            if (value != null && value.toLowerCase().contains(q)) return true;
+        }
+        return false;
     }
 
     private String[] parseCsvLine(String line) {
         List<String> result = new ArrayList<>();
         StringBuilder current = new StringBuilder();
         boolean inQuotes = false;
-
         for (int i = 0; i < line.length(); i++) {
             char c = line.charAt(i);
             if (c == '"') {

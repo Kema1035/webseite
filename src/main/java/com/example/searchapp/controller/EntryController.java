@@ -30,8 +30,9 @@ public class EntryController {
     @GetMapping("/search")
     public List<Entry> search(
             @RequestParam String q,
-            @RequestParam(defaultValue = "fuzzy") String algorithm
+            @RequestParam(defaultValue = "fuzzy") String algorithm,
+            @RequestParam(required = false) List<String> fields
     ) {
-        return service.search(q, algorithm);
+        return service.search(q, algorithm, fields);
     }
 }

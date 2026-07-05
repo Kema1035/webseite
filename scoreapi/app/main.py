@@ -1,3 +1,5 @@
+import logging
+logging.basicConfig(level=logging.INFO)
 from fastapi import FastAPI, Query
 from app.models.schemas import SearchResult, AlgorithmsResponse, HealthResponse
 from app.repositories.csv_repository import load_entries

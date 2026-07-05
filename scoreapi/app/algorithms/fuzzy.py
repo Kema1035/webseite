@@ -1,18 +1,14 @@
 from rapidfuzz import fuzz
-from app.algorithms.base import get_fields
+from app.algorithms.base import get_fields, preprocess
 
 
 def score_fuzzy(query: str, entry: dict, **kwargs) -> float:
-    """
-    RapidFuzz partial_ratio — best for partial/substring searches.
-    'Max' matches 'Max Mustermann' with score 1.0.
-    """
-    q = query.lower().strip()
+    fields = kwargs.get("fields")
+    q = preprocess(query)
     best = 0.0
-    for field in get_fields(entry):
-        f = field.lower()
-        if not f:
+    for field in get_fields(entry, fields):
+        if not field:
             continue
-        ratio = fuzz.partial_ratio(q, f) / 100.0
+        ratio = fuzz.partial_ratio(q, field) / 100.0
         best = max(best, round(ratio, 3))
     return best

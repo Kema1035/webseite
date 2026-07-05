@@ -1,6 +1,7 @@
 import numpy as np
 import spacy
 from app.core.config import SPACY_MODEL
+from app.algorithms.base import preprocess
 
 
 class VectorService:
@@ -18,17 +19,21 @@ class VectorService:
     def precompute(self, entries: list[dict]) -> None:
         """
         Pre-computes 300-dimensional vectors for all entries.
+        Text is preprocessed before vectorization.
         Called once at server startup.
         """
         print(f"Pre-computing vectors for {len(entries)} entries...")
         self.entry_vectors = []
         for entry in entries:
-            text = f"{entry['name']} {entry['organization']} {entry['description']}".lower()
+            # Preprocessing applied before vectorization
+            text = preprocess(
+                f"{entry['name']} {entry['organization']} {entry['description']}"
+            )
             doc = self.nlp(text)
             vector = doc.vector if doc.has_vector else np.zeros(self.nlp.vocab.vectors_length)
             self.entry_vectors.append(vector)
         print("Vectors ready!")
 
     def get_query_doc(self, query: str):
-        """Returns spaCy doc for a query string."""
-        return self.nlp(query.lower().strip())
+        """Returns spaCy doc for a preprocessed query string."""
+        return self.nlp(preprocess(query))
