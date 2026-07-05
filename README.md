@@ -1,38 +1,156 @@
-# Entity Search System (Spring Boot & Python Integration)
+# Personen- und Organisationsverzeichnis
 
-A web-based search platform designed for entity matching and retrieval. The system is built to handle person and company data, ranking results based on relevance using fuzzy search algorithms and external data sources like Wikidata.
+A full-stack search portal built with **Spring Boot** (Java) and **Python FastAPI**, featuring six different scoring algorithms including semantic search via spaCy and Wikidata.
 
-## Project Overview
-The main goal of this project is to provide a unified interface for searching across distributed data sources. It decouples the frontend presentation from the heavy scoring and data-fetching logic, allowing for flexible integration of different search strategies.
+---
 
-### Key Features
-*   **Multi-Source Search:** Supports local datasets (CSV) and external Knowledge Graphs (Wikidata).
-*   **Relevance Scoring:** Implements string similarity algorithms (like Levenshtein) to handle typos and partial matches.
-*   **Modular Backend:** Interface-based architecture allows switching between file-based storage, SQL databases, and external APIs without changing the business logic.
-*   **Clean UI:** Minimalist search interface with detailed views for each entity.
+## Architecture
 
-## Technical Stack
-*   **Backend:** Java 17, Spring Boot 3
-*   **Frontend:** Vanilla JavaScript (ES6+), HTML5, CSS3
-*   **Data Processing:** OpenCSV, Python (for advanced scoring/NLP tasks)
-*   **External Integration:** Wikidata API
-*   **Build Tool:** Maven
+```
+Browser (Frontend)
+       │
+       │ HTTP (Port 8081)
+       ▼
+Spring Boot Server  ──────────────────────────────────
+│  Controller / Service / Repository                  │
+│  CSV Repository (fallback without Python)           │
+──────────────────────────────────────────────────────
+       │
+       │ HTTP (Port 8000)
+       ▼
+Python FastAPI Scoring Server
+│  Search Service
+│  6 Scoring Algorithms
+│  spaCy Vector Service (de_core_news_md)
+│  Wikidata Service + persistent cache
+       │
+       │ SPARQL
+       ▼
+  Wikidata (query.wikidata.org)
+```
 
-## Architecture & Data Flow
-The application follows a standard N-tier architecture to ensure maintainability:
+**No database required** — all 2100 entries are stored in a single CSV file and loaded into memory at startup.
 
-1.  **Client:** Sends search queries via REST calls (fetch API).
-2.  **API Layer (Spring Boot):** Handles request routing and provides JSON responses.
-3.  **Service Layer:** Orchestrates data retrieval and applies filtering/sorting.
-4.  **Data Layer:** Abstracted via repositories. Currently supports CSV, with ongoing integration for a Python-based scoring microservice and Wikidata lookup.
+---
+
+## Features
+
+- **6 search algorithms** selectable via dropdown:
+  | Algorithm | Method | Best for |
+  |---|---|---|
+  | `perfect` | Exact string match | Precise lookups |
+  | `levenshtein` | Normalized edit distance | Typos and spelling variations |
+  | `textdistance` | Jaro-Winkler similarity | Person and organization names |
+  | `fuzzy` *(default)* | RapidFuzz partial ratio | Partial/substring searches |
+  | `wikidata` | Fuzzy + SPARQL semantic expansion | Geographic/conceptual queries |
+  | `spacy` | Cosine similarity of word vectors | Semantic similarity |
+
+- **Field filter** — multiselect dropdown to search in: Name, Organisation, E-Mail, Beschreibung (individually or combined)
+- **Preprocessing** — before any comparison, both the query and data fields are normalized: lowercase, umlaut normalization (ä→ae, ö→oe, ü→ue, ß→ss), removal of special characters
+- **Pagination** — 10 / 25 / 50 / 100 entries per page
+- **Type filter** — Alle / Personen / Unternehmen
+- **Debounce** — search fires 1 second after the last keystroke; inputs under 3 characters are ignored (important for Wikidata rate limiting)
+
+---
+
+## Tech Stack
+
+Developed on **macOS (MacBook Air, Apple Silicon)**. Also tested on Linux Mint.
+
+### Backend — Spring Boot
+- Java 17
+- Spring Boot (Spring Web, Spring WebFlux / WebClient)
+- Maven
+
+### Scoring Server — Python FastAPI
+- Python 3.14
+- FastAPI, Uvicorn
+- `rapidfuzz` — fuzzy string matching
+- `python-Levenshtein` — edit distance
+- `textdistance` — Jaro-Winkler
+- `spacy` (model `de_core_news_md`) — 300-dimensional word vectors
+- `requests` — Wikidata SPARQL queries (replaces SPARQLWrapper due to rate limiting)
+- `numpy` — cosine similarity calculations
+
+### Frontend
+- Vanilla HTML, CSS, JavaScript (no framework)
+- Served as static files by Spring Boot
+
+---
+
+## Project Structure
+
+```
+webseite/
+├── scoreapi/                    Python scoring server
+│   ├── app/
+│   │   ├── main.py              FastAPI routes, startup
+│   │   ├── core/config.py       Paths, constants
+│   │   ├── models/schemas.py    Pydantic models
+│   │   ├── repositories/        CSV access
+│   │   ├── services/
+│   │   │   ├── search_service.py    Search orchestration
+│   │   │   ├── vector_service.py    spaCy pre-computed vectors
+│   │   │   └── wikidata_service.py  SPARQL + persistent cache
+│   │   └── algorithms/          One file per algorithm
+│   ├── venv/
+│   └── wikidata_cache.json      Persistent Wikidata cache
+│
+└── src/                         Spring Boot project
+    └── main/
+        ├── java/                Controller, Service, Repository, Model
+        └── resources/
+            └── static/          Frontend files
+                ├── js/
+                │   ├── app.js
+                │   └── details.js
+                ├── index.html
+                └── details.html
+```
+
+---
 
 ## Setup & Installation
 
 ### Prerequisites
-*   Java 17 or higher
-*   Maven 3.6+
+- Java JDK 17+
+- Apache Maven
+- Python 3.10+, pip, venv
+- Internet access on first run (spaCy model download, Wikidata queries)
 
-### Local Development
-1. Clone the repository:
-   ```bash
-   git clone [https://github.com/Kema1035/webseite.git](https://github.com/Kema1035/webseite.git)
+### 1. Python Server
+
+```bash
+cd scoreapi
+python3 -m venv venv
+source venv/bin/activate       # macOS / Linux
+# venv\Scripts\activate        # Windows
+
+pip install fastapi uvicorn rapidfuzz textdistance python-Levenshtein requests numpy spacy
+python -m spacy download de_core_news_md
+
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+On first start, spaCy loads the model and pre-computes vectors for all 2100 entries. Wait for `Vectors ready!` before using the search.
+
+### 2. Spring Boot Server
+
+```bash
+cd ..
+mvn spring-boot:run
+```
+
+Maven automatically downloads all Java dependencies from `pom.xml`.
+
+Open **http://localhost:8081** in your browser.
+
+> **Order matters:** Start the Python server before Spring Boot. If Python is unavailable, Spring Boot falls back to the local CSV repository automatically.
+
+---
+
+## Known Limitations
+
+- **Wikidata rate limiting** — Wikidata aggressively rate-limits automated requests. The implementation calls `get_related_terms()` once per search (not once per entry), uses a persistent JSON cache, enforces a minimum delay between requests, and uses `requests` instead of `SPARQLWrapper` (which was blocked by Wikidata).
+- **spaCy and geographic knowledge** — spaCy vectors are built from text fields only (name, organization, description). There is no city field in the dataset. A search for *"Sachsen"* may return semantically unexpected results because spaCy recognizes linguistic proximity, not real-world geographic facts. The Wikidata algorithm partially compensates for this.
+- **All current entries are persons** — the type field (person / company) exists in the CSV but the current dataset contains only persons, so the Personen/Unternehmen filter has no visible effect.
